@@ -1,0 +1,51 @@
+FROM ubuntu:22.04
+ARG PGCLIENT_MAJOR=17
+ENV PGCLIENT_MAJOR=${PGCLIENT_MAJOR}
+
+# Avoid interactive prompts during package installation
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Update package list and install prerequisites
+RUN apt-get update && apt-get install -y \
+    wget \
+    ca-certificates \
+    gnupg \
+    lsb-release
+
+# Add PostgreSQL official APT repository for version 17
+RUN wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | apt-key add - && \
+    echo "deb http://apt.postgresql.org/pub/repos/apt/ $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list
+
+# Install PostgreSQL 17 client and other needed tools
+RUN apt-get update && apt-get install -y \
+    postgresql-client-17 \
+    openssh-client \
+    bash \
+    tzdata \
+    cron \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create runtime dirs and cron directory
+RUN mkdir -p /var/backup /opt/bin /root/.ssh /var/spool/cron/crontabs
+
+# Copy scripts
+COPY entrypoint_postgres.sh /opt/bin/entrypoint.sh
+COPY run_backup_postgres.sh /opt/bin/run_backup.sh
+
+# Ensure executable
+RUN chmod +x /opt/bin/*.sh
+
+# Environment variables
+ENV CRON_SCHEDULE="0 2 * * *" \
+    BACKUP_DIR="/var/backup" \
+    TZ="Asia/Tehran"
+
+# Default healthcheck: file changes prove it's working
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \
+  CMD test -f /tmp/last_backup_ok || exit 1
+
+# Persist backups (optional; you can also rely on remote copy only)
+VOLUME ["/var/backup"]
+
+# Foreground crond is PID 1; entrypoint sets up ssh key & cron line
+ENTRYPOINT ["/opt/bin/entrypoint.sh"]

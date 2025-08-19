@@ -1,0 +1,42 @@
+FROM ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Base tools
+RUN apt-get update && apt-get install -y \
+    wget ca-certificates gnupg lsb-release tzdata cron bash openssh-client \
+ && rm -rf /var/lib/apt/lists/*
+
+# --- Install MongoDB Database Tools from official tarball (select version) ---
+ARG MONGO_TOOLS_VERSION=100.9.4
+RUN set -eux; \
+    ARCH="$(dpkg --print-architecture)"; \
+    case "$ARCH" in \
+      amd64) DLARCH="x86_64" ;; \
+      arm64) DLARCH="arm64"  ;; \
+      *) echo "Unsupported arch: $ARCH"; exit 1 ;; \
+    esac; \
+    cd /tmp; \
+    wget -q "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2204-${DLARCH}-${MONGO_TOOLS_VERSION}.tgz"; \
+    tar -xzf "mongodb-database-tools-ubuntu2204-${DLARCH}-${MONGO_TOOLS_VERSION}.tgz"; \
+    mv mongodb-database-tools-*/bin/* /usr/local/bin/; \
+    rm -rf mongodb-database-tools-*;
+
+# Runtime dirs
+RUN mkdir -p /var/backup /opt/bin /root/.ssh /var/spool/cron/crontabs
+
+# Scripts
+COPY entrypoint_mongo.sh /opt/bin/entrypoint.sh
+COPY run_mongo_backup.sh /opt/bin/run_mongo_backup.sh
+RUN chmod +x /opt/bin/*.sh
+
+# Defaults
+ENV BACKUP_DIR="/var/backup" \
+    MONGO_CRON_SCHEDULE="0 3 * * *" \
+    TZ="Asia/Tehran" \
+    RETENTION_DAYS="14"
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \
+  CMD test -f /tmp/last_backup_ok || exit 1
+
+VOLUME ["/var/backup"]
+ENTRYPOINT ["/opt/bin/entrypoint.sh"]

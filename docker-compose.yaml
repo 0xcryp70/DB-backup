@@ -1,0 +1,61 @@
+services:
+  pg-backup:
+    image: hub-private.parspooyesh.net/pg-backup
+    container_name: auto-backup-pg
+    network_mode: "host"
+    restart: unless-stopped
+    environment:
+      CRON_SCHEDULE: "* * * * *"
+      PGHOST: "127.0.0.1"
+      PGPORT: "5432"
+      PGUSER: "saeed"
+      PGPASSWORD: "saeed"
+      PGDATABASE: ""                    # empty => ALL DBs
+      EXCLUDE_DBS: "template1 postgres" # space/comma-separated
+      EXCLUDE_TABLES: "public.biglog public.audit_*"
+      BACKUP_DIR: "/var/backup"
+      REMOTE_USER: ""
+      REMOTE_HOST: ""
+      REMOTE_DIR: ""
+      TZ: "Asia/Tehran"
+    volumes:
+      - ./postgres_backups:/var/backup
+      - ./secrets/id_rsa:/run/secrets/ssh_private_key:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/last_backup_ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  mongo-backup:
+    image: hub-private.parspooyesh.net/mongo-backup
+    container_name: auto-backup-mongo
+    network_mode: "host"
+    restart: unless-stopped
+    environment:
+      MONGO_CRON_SCHEDULE: "* * * * *"
+      MONGO_URI: "mongodb://127.0.0.1:27017"                           # e.g. mongodb://user:pass@127.0.0.1:27017/?authSource=admin
+      MONGO_HOST: "127.0.0.1"
+      MONGO_PORT: "27017"
+      MONGO_USER: "root"
+      MONGO_PASSWORD: "rootpass"
+      MONGO_AUTH_DB: "admin"
+      MONGO_DB: ""                             # empty => ALL DBs
+      MONGO_EXCLUDE_DBS: "local config"        # space/comma-separated
+      MONGO_EXCLUDE_COLLECTIONS: "test.biglog mydb.audit_*"  # supports wildcards via nsExclude
+      BACKUP_DIR: "/var/backup"
+      REMOTE_USER: ""
+      REMOTE_HOST: ""
+      REMOTE_DIR: ""
+      RETENTION_DAYS: "14"
+      TZ: "Asia/Tehran"
+    volumes:
+      - ./mongo_backups:/var/backup
+      - ./secrets/id_rsa:/run/secrets/ssh_private_key:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/last_backup_ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

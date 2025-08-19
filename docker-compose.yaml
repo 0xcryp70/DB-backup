@@ -1,6 +1,6 @@
 services:
   pg-backup:
-    image: hub-private.parspooyesh.net/pg-backup
+    image: registry.xcr9.site/image/mongo-backup:pg-backup
     container_name: auto-backup-pg
     network_mode: "host"
     restart: unless-stopped
@@ -29,7 +29,7 @@ services:
       start_period: 30s
 
   mongo-backup:
-    image: hub-private.parspooyesh.net/mongo-backup
+    image: registry.xcr9.site/image/mongo-backup
     container_name: auto-backup-mongo
     network_mode: "host"
     restart: unless-stopped
